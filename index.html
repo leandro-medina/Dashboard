@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexFlow — Panel Financiero</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #0a0f1e; color: #e2e8f0; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #1e3a5f; border-radius: 8px; }
+
+    .glow-green { box-shadow: 0 0 20px rgba(16, 185, 129, 0.15); }
+    .glow-blue  { box-shadow: 0 0 20px rgba(59, 130, 246, 0.15); }
+    .card-glass {
+      background: linear-gradient(135deg, #0f172a 0%, #111827 100%);
+      border: 1px solid rgba(255,255,255,0.06);
+      backdrop-filter: blur(12px);
+      transition: transform .2s, box-shadow .2s;
+    }
+    .card-glass:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,.4); }
+
+    [contenteditable="true"] {
+      cursor: text;
+      border-radius: 4px;
+      padding: 1px 4px;
+      transition: background .15s, outline .15s;
+      outline: none;
+    }
+    [contenteditable="true"]:hover { background: rgba(16,185,129,.1); }
+    [contenteditable="true"]:focus {
+      background: rgba(16,185,129,.15);
+      outline: 1.5px solid #10b981;
+    }
+
+    .badge-success {
+      background: rgba(16,185,129,.15);
+      color: #34d399;
+      border: 1px solid rgba(16,185,129,.25);
+    }
+    .badge-pending {
+      background: rgba(251,191,36,.1);
+      color: #fbbf24;
+      border: 1px solid rgba(251,191,36,.2);
+    }
+
+    .nav-item { transition: background .15s, color .15s; }
+    .nav-item:hover { background: rgba(16,185,129,.08); color: #34d399; }
+    .nav-item.active { background: rgba(16,185,129,.15); color: #10b981; }
+
+    .accent-bar {
+      background: linear-gradient(90deg, #10b981, #3b82f6);
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    #chartModal {
+      backdrop-filter: blur(6px);
+      background: rgba(0,0,0,.65);
+    }
+
+    .avatar-ring { border: 2px solid #10b981; }
+
+    @keyframes pulse-green {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .5; }
+    }
+    .pulse-dot { animation: pulse-green 2s infinite; }
+
+    #fab {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 4px 20px rgba(16,185,129,.4);
+      transition: transform .2s, box-shadow .2s;
+    }
+    #fab:hover {
+      transform: scale(1.08);
+      box-shadow: 0 6px 28px rgba(16,185,129,.55);
+    }
+
+    .divider { border-color: rgba(255,255,255,.05); }
+    .metric-value { letter-spacing: -.02em; }
+
+    .edit-hint { position: relative; }
+    .edit-hint::after {
+      content: '✎ editable';
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      background: #10b981;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 20px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .edit-hint:hover::after { opacity: 1; }
+
+    .progress-track { background: rgba(255,255,255,.06); }
+    .progress-fill { background: linear-gradient(90deg, #10b981, #3b82f6); transition: width .6s ease; }
+
+    .tx-row { border-bottom: 1px solid rgba(255,255,255,.04); transition: background .15s; }
+    .tx-row:hover { background: rgba(255,255,255,.025); }
+
+    #sidebar { min-height: 100vh; }
+  </style>
+</head>
+<body class="flex min-h-screen">
+
+<!-- ══════════════════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════════════════ -->
+<aside id="sidebar" class="hidden lg:flex flex-col w-60 bg-[#0d1424] border-r border-white/5 px-4 py-6 gap-2 shrink-0">
+  <div class="flex items-center gap-2 px-2 mb-6">
+    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-blue-500 flex items-center justify-center">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    </div>
+    <span class="text-white font-bold text-lg tracking-tight">ApexFlow</span>
+  </div>
+
+  <nav class="flex flex-col gap-1 text-sm text-slate-400 font-medium">
+    <a href="#" class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-lg">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Resumen
+    </a>
+    <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      Analítica
+    </a>
+    <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke-linecap="round"/></svg>
+      Transacciones
+    </a>
+    <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Clientes
+    </a>
+    <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+      Productos
+    </a>
+    <a href="#" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07"/><path d="M4.93 4.93A10 10 0 0 0 19.07 19.07"/></svg>
+      Configuración
+    </a>
+  </nav>
+
+  <div class="mt-auto pt-4 border-t divider">
+    <div class="flex items-center gap-3 px-2">
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center text-xs font-bold text-white avatar-ring">CM</div>
+      <div>
+        <p class="text-xs font-semibold text-white">Carlos Mendoza</p>
+        <p class="text-[10px] text-slate-500">Admin · Plan Pro</p>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ══════════════════════════════════════════════════
+     MAIN CONTENT
+══════════════════════════════════════════════════ -->
+<div class="flex-1 flex flex-col overflow-x-hidden">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-[#0a0f1e]/90 backdrop-blur border-b border-white/5 px-6 py-3 flex items-center gap-4">
+    <div class="flex lg:hidden items-center gap-2 mr-2">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-400 to-blue-500 flex items-center justify-center">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="white"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      </div>
+      <span class="text-white font-bold text-base">ApexFlow</span>
+    </div>
+
+    <div class="flex-1 max-w-md">
+      <div class="relative">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" placeholder="Buscar transacciones, clientes…"
+          class="w-full bg-white/5 border border-white/8 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-300 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/50 focus:bg-white/8 transition" />
+      </div>
+    </div>
+
+    <div class="ml-auto flex items-center gap-3">
+      <button class="relative w-9 h-9 rounded-xl bg-white/5 border border-white/8 flex items-center justify-center hover:bg-white/10 transition">
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-emerald-400 rounded-full pulse-dot"></span>
+      </button>
+
+      <div class="hidden sm:flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-1.5">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"/></svg>
+        <span class="text-emerald-400 text-xs font-semibold">Cuenta Verificada</span>
+      </div>
+
+      <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center text-xs font-bold text-white avatar-ring cursor-pointer">CM</div>
+    </div>
+  </header>
+
+  <!-- PAGE BODY -->
+  <main class="flex-1 px-4 md:px-6 py-6 space-y-6">
+
+    <!-- Page title -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold text-white">Resumen Financiero</h1>
+        <p class="text-sm text-slate-500 mt-0.5">Período: <span class="text-slate-400">Ene 2026 — May 2026</span></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="flex items-center gap-2 bg-white/5 border border-white/8 text-slate-300 text-sm px-4 py-2 rounded-xl hover:bg-white/10 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          May 2026
+        </button>
+        <button onclick="openModal()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm px-4 py-2 rounded-xl transition font-medium shadow-lg shadow-emerald-900/30">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7-7 7 7"/></svg>
+          Exportar
+        </button>
+      </div>
+    </div>
+
+    <!-- ── KPI CARDS ── -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+      <!-- 1. Ingresos Totales -->
+      <div class="card-glass rounded-2xl p-5 glow-green">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+            <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+          <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-medium edit-hint" contenteditable="true">+28,4%</span>
+        </div>
+        <p class="text-slate-500 text-xs font-medium uppercase tracking-widest mb-1">Ingresos Totales</p>
+        <p class="metric-value text-2xl font-bold text-white edit-hint" contenteditable="true">Gs. 43.920.000</p>
+        <div class="mt-3">
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span>Meta anual</span><span class="text-slate-400 edit-hint" contenteditable="true">37%</span>
+          </div>
+          <div class="progress-track h-1.5 rounded-full">
+            <div class="progress-fill h-1.5 rounded-full" style="width:37%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Ganancias Netas -->
+      <div class="card-glass rounded-2xl p-5 glow-blue">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-medium edit-hint" contenteditable="true">+17,2%</span>
+        </div>
+        <p class="text-slate-500 text-xs font-medium uppercase tracking-widest mb-1">Ganancias Netas Mes</p>
+        <p class="metric-value text-2xl font-bold text-white edit-hint" contenteditable="true">Gs. 8.425.000</p>
+        <p class="text-xs text-slate-600 mt-3">vs. mes anterior <span class="text-emerald-400 edit-hint" contenteditable="true">Gs. 7.190.000</span></p>
+      </div>
+
+      <!-- 3. Tasa de Conversión -->
+      <div class="card-glass rounded-2xl p-5">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center">
+            <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          </div>
+          <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-medium edit-hint" contenteditable="true">+1,2 pts</span>
+        </div>
+        <p class="text-slate-500 text-xs font-medium uppercase tracking-widest mb-1">Tasa de Conversión</p>
+        <p class="metric-value text-2xl font-bold text-white edit-hint" contenteditable="true">4,8%</p>
+        <div class="mt-3">
+          <div class="flex justify-between text-xs text-slate-600 mb-1">
+            <span>Benchmark industria</span><span class="text-slate-400">3,2%</span>
+          </div>
+          <div class="progress-track h-1.5 rounded-full">
+            <div class="progress-fill h-1.5 rounded-full" style="width:65%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Clientes Activos -->
+      <div class="card-glass rounded-2xl p-5">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
+            <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-medium edit-hint" contenteditable="true">+3 nuevos</span>
+        </div>
+        <p class="text-slate-500 text-xs font-medium uppercase tracking-widest mb-1">Clientes Activos</p>
+        <p class="metric-value text-2xl font-bold text-white edit-hint" contenteditable="true">24</p>
+        <p class="text-xs text-slate-600 mt-3">Retención <span class="text-emerald-400 edit-hint" contenteditable="true">96,3%</span> este trimestre</p>
+      </div>
+
+    </div>
+
+    <!-- ── CHART + SIDE STATS ── -->
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+
+      <!-- Revenue Chart -->
+      <div class="xl:col-span-2 card-glass rounded-2xl p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-base font-semibold text-white">Ingresos Mensuales</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Tendencia acumulada Ene–May 2026 · en millones de Gs.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setRange('weekly')" id="btn-weekly" class="chart-range-btn text-xs px-3 py-1.5 rounded-lg bg-white/5 border border-white/8 text-slate-400 hover:text-white hover:bg-white/10 transition">Semanal</button>
+            <button onclick="setRange('monthly')" id="btn-monthly" class="chart-range-btn text-xs px-3 py-1.5 rounded-lg bg-emerald-600/80 border border-emerald-500/30 text-white font-medium transition">Mensual</button>
+            <button onclick="openModal()" class="text-xs px-3 py-1.5 rounded-lg bg-blue-600/70 border border-blue-500/30 text-white font-medium hover:bg-blue-600 transition">Actualizar Gráfico</button>
+          </div>
+        </div>
+        <div class="relative h-64">
+          <canvas id="revenueChart"></canvas>
+        </div>
+        <div class="flex items-center gap-5 mt-4 pt-4 border-t divider text-xs text-slate-500">
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>Ingresos</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>Ganancias Netas</div>
+          <div class="ml-auto text-slate-600">Actualizado: hoy</div>
+        </div>
+      </div>
+
+      <!-- Side stats -->
+      <div class="flex flex-col gap-4">
+
+        <!-- Canales de Ingreso -->
+        <div class="card-glass rounded-2xl p-5 flex-1">
+          <h2 class="text-base font-semibold text-white mb-4">Canales de Ingreso</h2>
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-400">Suscripciones</span>
+                <span class="text-white font-semibold edit-hint" contenteditable="true">Gs. 22.840.000</span>
+              </div>
+              <div class="progress-track h-1.5 rounded-full"><div class="progress-fill h-1.5 rounded-full" style="width:82%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-400">Proyectos a Medida</span>
+                <span class="text-white font-semibold edit-hint" contenteditable="true">Gs. 13.180.000</span>
+              </div>
+              <div class="progress-track h-1.5 rounded-full"><div class="h-1.5 rounded-full bg-blue-500" style="width:55%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-400">Add-ons y APIs</span>
+                <span class="text-white font-semibold edit-hint" contenteditable="true">Gs. 5.690.000</span>
+              </div>
+              <div class="progress-track h-1.5 rounded-full"><div class="h-1.5 rounded-full bg-violet-500" style="width:32%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-400">Consultoría</span>
+                <span class="text-white font-semibold edit-hint" contenteditable="true">Gs. 2.210.000</span>
+              </div>
+              <div class="progress-track h-1.5 rounded-full"><div class="h-1.5 rounded-full bg-amber-500" style="width:18%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MRR Card -->
+        <div class="card-glass rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-xs text-slate-500 font-medium uppercase tracking-widest">MRR Actual</p>
+            <span class="text-xs text-emerald-400 font-medium edit-hint" contenteditable="true">+8,1%</span>
+          </div>
+          <p class="metric-value text-xl font-bold text-white edit-hint" contenteditable="true">Gs. 4.570.000</p>
+          <p class="text-xs text-slate-600 mt-1">ARR proyectado: <span class="text-slate-300 font-semibold edit-hint" contenteditable="true">Gs. 54.840.000</span></p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── TRANSACTIONS TABLE ── -->
+    <div class="card-glass rounded-2xl overflow-hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 pt-5 pb-4 border-b divider">
+        <div>
+          <h2 class="text-base font-semibold text-white">Transacciones Recientes</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Últimos 7 días · pagos recibidos</p>
+        </div>
+        <a href="#" class="text-xs text-emerald-400 font-medium hover:text-emerald-300 transition">Ver todas →</a>
+      </div>
+
+      <div class="hidden sm:grid grid-cols-5 px-5 py-2.5 text-xs text-slate-600 font-medium uppercase tracking-widest border-b divider">
+        <span class="col-span-2">Cliente</span>
+        <span>Monto</span>
+        <span>Fecha</span>
+        <span class="text-right">Estado</span>
+      </div>
+
+      <div class="divide-y divide-white/5">
+
+        <!-- Fila 1 -->
+        <div class="tx-row grid grid-cols-1 sm:grid-cols-5 items-center px-5 py-3.5 gap-2 sm:gap-0">
+          <div class="col-span-2 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center text-xs font-bold text-white shrink-0">CM</div>
+            <div>
+              <p class="text-sm font-medium text-white edit-hint" contenteditable="true">Carlos Mendoza</p>
+              <p class="text-xs text-slate-500 edit-hint" contenteditable="true">TechPY S.A. · Asunción, PY</p>
+            </div>
+          </div>
+          <p class="text-sm font-semibold text-emerald-400 edit-hint" contenteditable="true">+Gs. 6.500.000</p>
+          <p class="text-xs text-slate-500 edit-hint" contenteditable="true">08 May 2026</p>
+          <div class="sm:text-right"><span class="badge-success text-xs px-2.5 py-1 rounded-full font-medium">Completado</span></div>
+        </div>
+
+        <!-- Fila 2 -->
+        <div class="tx-row grid grid-cols-1 sm:grid-cols-5 items-center px-5 py-3.5 gap-2 sm:gap-0">
+          <div class="col-span-2 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-pink-400 flex items-center justify-center text-xs font-bold text-white shrink-0">SB</div>
+            <div>
+              <p class="text-sm font-medium text-white edit-hint" contenteditable="true">Sofía Benítez</p>
+              <p class="text-xs text-slate-500 edit-hint" contenteditable="true">Estética Glow · San Lorenzo, PY</p>
+            </div>
+          </div>
+          <p class="text-sm font-semibold text-emerald-400 edit-hint" contenteditable="true">+Gs. 4.800.000</p>
+          <p class="text-xs text-slate-500 edit-hint" contenteditable="true">07 May 2026</p>
+          <div class="sm:text-right"><span class="badge-success text-xs px-2.5 py-1 rounded-full font-medium">Exitoso</span></div>
+        </div>
+
+        <!-- Fila 3 -->
+        <div class="tx-row grid grid-cols-1 sm:grid-cols-5 items-center px-5 py-3.5 gap-2 sm:gap-0">
+          <div class="col-span-2 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center text-xs font-bold text-white shrink-0">DS</div>
+            <div>
+              <p class="text-sm font-medium text-white edit-hint" contenteditable="true">Distribuidora San Juan</p>
+              <p class="text-xs text-slate-500 edit-hint" contenteditable="true">Mayorista · Ciudad del Este, PY</p>
+            </div>
+          </div>
+          <p class="text-sm font-semibold text-emerald-400 edit-hint" contenteditable="true">+Gs. 5.100.000</p>
+          <p class="text-xs text-slate-500 edit-hint" contenteditable="true">06 May 2026</p>
+          <div class="sm:text-right"><span class="badge-success text-xs px-2.5 py-1 rounded-full font-medium">Completado</span></div>
+        </div>
+
+        <!-- Fila 4 -->
+        <div class="tx-row grid grid-cols-1 sm:grid-cols-5 items-center px-5 py-3.5 gap-2 sm:gap-0">
+          <div class="col-span-2 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-amber-500 to-orange-400 flex items-center justify-center text-xs font-bold text-white shrink-0">RA</div>
+            <div>
+              <p class="text-sm font-medium text-white edit-hint" contenteditable="true">Roberto Aquino</p>
+              <p class="text-xs text-slate-500 edit-hint" contenteditable="true">Aquino & Asoc. · Luque, PY</p>
+            </div>
+          </div>
+          <p class="text-sm font-semibold text-emerald-400 edit-hint" contenteditable="true">+Gs. 3.200.000</p>
+          <p class="text-xs text-slate-500 edit-hint" contenteditable="true">05 May 2026</p>
+          <div class="sm:text-right"><span class="badge-success text-xs px-2.5 py-1 rounded-full font-medium">Exitoso</span></div>
+        </div>
+
+        <!-- Fila 5 -->
+        <div class="tx-row grid grid-cols-1 sm:grid-cols-5 items-center px-5 py-3.5 gap-2 sm:gap-0">
+          <div class="col-span-2 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-rose-500 to-pink-400 flex items-center justify-center text-xs font-bold text-white shrink-0">MV</div>
+            <div>
+              <p class="text-sm font-medium text-white edit-hint" contenteditable="true">María Villalba</p>
+              <p class="text-xs text-slate-500 edit-hint" contenteditable="true">Clínica Salud Total · Encarnación, PY</p>
+            </div>
+          </div>
+          <p class="text-sm font-semibold text-emerald-400 edit-hint" contenteditable="true">+Gs. 2.750.000</p>
+          <p class="text-xs text-slate-500 edit-hint" contenteditable="true">04 May 2026</p>
+          <div class="sm:text-right"><span class="badge-success text-xs px-2.5 py-1 rounded-full font-medium">Completado</span></div>
+        </div>
+
+        <!-- Fila 6 -->
+        <div class="tx-row grid grid-cols-1 sm:grid-cols-5 items-center px-5 py-3.5 gap-2 sm:gap-0">
+          <div class="col-span-2 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-sky-500 to-indigo-400 flex items-center justify-center text-xs font-bold text-white shrink-0">CN</div>
+            <div>
+              <p class="text-sm font-medium text-white edit-hint" contenteditable="true">Constructora Ñemby</p>
+              <p class="text-xs text-slate-500 edit-hint" contenteditable="true">Construcción · Ñemby, PY</p>
+            </div>
+          </div>
+          <p class="text-sm font-semibold text-amber-400 edit-hint" contenteditable="true">+Gs. 1.200.000</p>
+          <p class="text-xs text-slate-500 edit-hint" contenteditable="true">03 May 2026</p>
+          <div class="sm:text-right"><span class="badge-pending text-xs px-2.5 py-1 rounded-full font-medium">Procesando</span></div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     FLOATING ACTION BUTTON
+══════════════════════════════════════════════════ -->
+<button id="fab" onclick="openModal()"
+  class="fixed bottom-6 right-6 z-50 flex items-center gap-2 text-white text-sm font-semibold px-5 py-3 rounded-2xl">
+  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+  Actualizar Gráfico
+</button>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL — Chart Update
+══════════════════════════════════════════════════ -->
+<div id="chartModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-[#111827] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl">
+    <div class="flex items-center justify-between px-6 py-4 border-b divider">
+      <div>
+        <h3 class="text-white font-semibold">Actualizar Datos del Gráfico</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Ingresa los valores mensuales separados por coma</p>
+      </div>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center hover:bg-white/10 text-slate-400 hover:text-white transition">✕</button>
+    </div>
+    <div class="px-6 py-5 space-y-4">
+
+      <div>
+        <label class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-2 block">Ingresos — 12 meses en millones de Gs.</label>
+        <input id="inputRevenue" type="text"
+          class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/60 transition"
+          placeholder="ej: 8,11,14,17,21,25,30,35,40,46,52,58" />
+      </div>
+
+      <div>
+        <label class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-2 block">Ganancias Netas — 12 meses en millones de Gs.</label>
+        <input id="inputProfit" type="text"
+          class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500/60 transition"
+          placeholder="ej: 2,3,3.5,4,5.5,7,8,9.5,11,13,15,17" />
+      </div>
+
+      <div>
+        <label class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-2 block">Etiquetas (separadas por coma)</label>
+        <input id="inputLabels" type="text"
+          class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-slate-500/60 transition"
+          placeholder="ej: Jun,Jul,Ago,Sep,Oct,Nov,Dic,Ene,Feb,Mar,Abr,May" />
+      </div>
+
+      <p class="text-xs text-slate-600">Los valores se interpretan en millones de guaraníes (ej: 58 → Gs. 58.000.000).</p>
+    </div>
+    <div class="flex items-center justify-end gap-3 px-6 py-4 border-t divider">
+      <button onclick="closeModal()" class="text-sm text-slate-400 hover:text-white px-4 py-2 rounded-xl hover:bg-white/5 transition">Cancelar</button>
+      <button onclick="applyChartData()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-6 py-2 rounded-xl transition shadow-lg shadow-emerald-900/30">Aplicar Cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════════════════ -->
+<script>
+// ─── Default data (en millones de Gs.) ──────────────
+// 5 meses Ene–May 2026 · suma ingresos = 43.92 M
+const defaultLabels  = ['Ene 2026','Feb 2026','Mar 2026','Abr 2026','May 2026'];
+const defaultRevenue = [7.2, 8.1, 8.8, 9.4, 10.42];
+const defaultProfit  = [1.3, 1.55, 1.65, 1.85, 2.1];
+
+// ─── Chart init ─────────────────────────────────────
+const ctx = document.getElementById('revenueChart').getContext('2d');
+
+const greenGradient = ctx.createLinearGradient(0, 0, 0, 260);
+greenGradient.addColorStop(0,  'rgba(16,185,129,.35)');
+greenGradient.addColorStop(1,  'rgba(16,185,129,.01)');
+
+const blueGradient = ctx.createLinearGradient(0, 0, 0, 260);
+blueGradient.addColorStop(0,  'rgba(59,130,246,.25)');
+blueGradient.addColorStop(1,  'rgba(59,130,246,.01)');
+
+const chartConfig = {
+  type: 'line',
+  data: {
+    labels: [...defaultLabels],
+    datasets: [
+      {
+        label: 'Ingresos (Gs. M)',
+        data: [...defaultRevenue],
+        borderColor: '#10b981',
+        backgroundColor: greenGradient,
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.45,
+        pointRadius: 4,
+        pointBackgroundColor: '#10b981',
+        pointBorderColor: '#0a0f1e',
+        pointBorderWidth: 2,
+        pointHoverRadius: 6,
+      },
+      {
+        label: 'Ganancias Netas (Gs. M)',
+        data: [...defaultProfit],
+        borderColor: '#3b82f6',
+        backgroundColor: blueGradient,
+        borderWidth: 2,
+        fill: true,
+        tension: 0.45,
+        pointRadius: 3,
+        pointBackgroundColor: '#3b82f6',
+        pointBorderColor: '#0a0f1e',
+        pointBorderWidth: 2,
+        pointHoverRadius: 5,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1e293b',
+        borderColor: 'rgba(16,185,129,.3)',
+        borderWidth: 1,
+        titleColor: '#94a3b8',
+        bodyColor: '#e2e8f0',
+        padding: 12,
+        callbacks: {
+          label: c => ` ${c.dataset.label}: Gs. ${c.parsed.y.toFixed(1).replace('.', ',')} M`
+        }
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(255,255,255,.04)', drawBorder: false },
+        ticks: { color: '#475569', font: { size: 11, family: 'Inter' } }
+      },
+      y: {
+        grid: { color: 'rgba(255,255,255,.04)', drawBorder: false },
+        ticks: {
+          color: '#475569',
+          font: { size: 11, family: 'Inter' },
+          callback: v => `Gs. ${v}M`
+        }
+      }
+    }
+  }
+};
+
+const revenueChart = new Chart(ctx, chartConfig);
+
+// ─── Datos semanales (en millones de Gs.) ────────────
+// ~20 semanas Ene–May 2026 · promedio semanal ≈ 2.2 M
+const weeklyData = {
+  labels:  ['S1','S2','S3','S4','S5','S6','S7','S8','S9','S10','S11','S12','S13','S14','S15','S16','S17','S18','S19','S20'],
+  revenue: [1.4, 1.55, 1.65, 1.75, 1.85, 1.95, 2.0, 2.05, 2.1, 2.15, 2.2, 2.3, 2.4, 2.45, 2.5, 2.55, 2.6, 2.65, 2.7, 2.8],
+  profit:  [0.25, 0.28, 0.3, 0.32, 0.34, 0.36, 0.37, 0.38, 0.39, 0.4, 0.41, 0.43, 0.45, 0.46, 0.47, 0.48, 0.49, 0.5, 0.51, 0.53]
+};
+
+function setRange(range) {
+  const btns = document.querySelectorAll('.chart-range-btn');
+  btns.forEach(b => {
+    b.className = b.className
+      .replace('bg-emerald-600/80 border-emerald-500/30 text-white font-medium', '')
+      + ' bg-white/5 border-white/8 text-slate-400';
+  });
+  const active = document.getElementById('btn-' + range);
+  active.className = active.className
+    .replace('bg-white/5 border-white/8 text-slate-400', '')
+    + ' bg-emerald-600/80 border-emerald-500/30 text-white font-medium';
+
+  if (range === 'weekly') {
+    revenueChart.data.labels = weeklyData.labels;
+    revenueChart.data.datasets[0].data = weeklyData.revenue;
+    revenueChart.data.datasets[1].data = weeklyData.profit;
+  } else {
+    revenueChart.data.labels = [...defaultLabels];
+    revenueChart.data.datasets[0].data = [...defaultRevenue];
+    revenueChart.data.datasets[1].data = [...defaultProfit];
+  }
+  revenueChart.update('active');
+}
+
+// ─── Modal ───────────────────────────────────────────
+function openModal() {
+  document.getElementById('chartModal').classList.remove('hidden');
+  document.getElementById('chartModal').classList.add('flex');
+}
+function closeModal() {
+  document.getElementById('chartModal').classList.add('hidden');
+  document.getElementById('chartModal').classList.remove('flex');
+}
+
+document.getElementById('chartModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ─── Aplicar datos del gráfico ───────────────────────
+function applyChartData() {
+  const rRaw = document.getElementById('inputRevenue').value.trim();
+  const pRaw = document.getElementById('inputProfit').value.trim();
+  const lRaw = document.getElementById('inputLabels').value.trim();
+
+  if (rRaw) {
+    const vals = rRaw.split(',').map(v => parseFloat(v.trim())).filter(n => !isNaN(n));
+    if (vals.length) revenueChart.data.datasets[0].data = vals;
+  }
+  if (pRaw) {
+    const vals = pRaw.split(',').map(v => parseFloat(v.trim())).filter(n => !isNaN(n));
+    if (vals.length) revenueChart.data.datasets[1].data = vals;
+  }
+  if (lRaw) {
+    const labels = lRaw.split(',').map(v => v.trim()).filter(Boolean);
+    if (labels.length) revenueChart.data.labels = labels;
+  }
+
+  revenueChart.update('active');
+  closeModal();
+  showToast('✓ Gráfico actualizado correctamente');
+}
+
+// ─── Toast ───────────────────────────────────────────
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = `
+    position:fixed; bottom:80px; right:24px; z-index:9999;
+    background:#10b981; color:#fff; font-size:13px; font-weight:600;
+    padding:10px 18px; border-radius:12px;
+    box-shadow:0 4px 20px rgba(16,185,129,.4);
+    font-family:'Inter',sans-serif;
+    animation: slideIn .3s ease;
+  `;
+  const style = document.createElement('style');
+  style.textContent = `@keyframes slideIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }`;
+  document.head.appendChild(style);
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(() => t.remove(), 300); }, 2800);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => showToast('💡 Hacé clic en cualquier número para editarlo'), 600);
+});
+</script>
+</body>
+</html>
